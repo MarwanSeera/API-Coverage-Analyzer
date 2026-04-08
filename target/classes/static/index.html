@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Coverage Analyzer</title>
+    <style>
+        :root {
+            --bg: linear-gradient(180deg, #f0f9ff 0%, #eef2ff 40%, #f8fafc 100%);
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #dbe6f2;
+            --covered: rgb(54, 179, 126);
+            --covered-text: rgb(54, 179, 126);
+            --missing: rgb(255, 86, 48);
+            --missing-text: rgb(255, 86, 48);
+            --partial: rgb(255, 171, 0);
+            --partial-text: rgb(255, 171, 0);
+            --ring-muted: #d1d5db;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 980px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .form-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: var(--muted);
+        }
+
+        input[type="text"],
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fcfdff;
+        }
+
+        input[type="text"]:focus,
+        input[type="file"]:focus,
+        .details-controls select:focus {
+            outline: none;
+            border-color: #93c5fd;
+            box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.25);
+        }
+
+        button {
+            border: none;
+            border-radius: 8px;
+            padding: 11px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 100%);
+            color: #fff;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .status-text {
+            min-height: 20px;
+            font-size: 14px;
+            color: var(--muted);
+            border-radius: 8px;
+            padding: 8px 10px;
+            border: 1px solid transparent;
+        }
+
+        .status-text.info {
+            color: var(--muted);
+            background: #f8fafc;
+            border-color: #e5e7eb;
+        }
+
+        .status-text.success {
+            color: var(--covered-text);
+            background: #ecfdf3;
+            border-color: rgba(54, 179, 126, 0.35);
+        }
+
+        .status-text.error {
+            color: var(--missing-text);
+            background: #fff1f2;
+            border-color: rgba(255, 86, 48, 0.35);
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: 220px 1fr;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .summary-ring-wrap {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .summary-ring {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: conic-gradient(
+                    var(--covered) 0deg 0deg,
+                    var(--partial) 0deg 0deg,
+                    var(--missing) 0deg 0deg
+            );
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .summary-ring::after {
+            content: "";
+            width: 132px;
+            height: 132px;
+            border-radius: 50%;
+            background: #fdfefe;
+            border: 1px solid var(--border);
+            position: absolute;
+        }
+
+        .summary-ring-center {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+            padding: 0 8px;
+        }
+
+        .ring-value {
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--text);
+        }
+
+        .ring-label {
+            margin-top: 4px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .summary-lines {
+            display: grid;
+            gap: 10px;
+        }
+
+        .summary-line {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            background: #fcfdff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            cursor: default;
+        }
+
+        .summary-line.status-line {
+            cursor: pointer;
+        }
+
+        .summary-line.status-line:hover {
+            border-color: #bfdbfe;
+            background: #f0f7ff;
+        }
+
+        .summary-line-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text);
+        }
+
+        .summary-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            display: inline-block;
+        }
+
+        .summary-dot.covered {
+            background: var(--covered);
+        }
+
+        .summary-dot.partial {
+            background: var(--partial);
+        }
+
+        .summary-dot.missing {
+            background: var(--missing);
+        }
+
+        .summary-line-right {
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .details-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+            align-items: center;
+            background: #f7fbff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        .details-controls label {
+            margin-bottom: 0;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .details-controls select {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            background: #fcfdff;
+            font-size: 14px;
+            color: var(--text);
+        }
+
+        #detailsSearch {
+            width: 280px;
+            max-width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #fcfdff;
+            font-size: 14px;
+            color: var(--text);
+        }
+
+        .search-highlight {
+            background: #fef3c7;
+            color: inherit;
+            border-radius: 3px;
+            padding: 0 1px;
+        }
+
+        .section-actions {
+            margin-left: auto;
+            display: flex;
+            gap: 8px;
+        }
+
+        .section-action-btn {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text);
+            padding: 8px 10px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .section-action-btn:hover {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+
+        .details-section {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        .details-section-header {
+            width: 100%;
+            border: none;
+            border-bottom: 1px solid var(--border);
+            background: #f4f9ff;
+            color: var(--text);
+            cursor: pointer;
+            padding: 11px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 600;
+            text-align: left;
+        }
+
+        .details-section-header:hover {
+            background: #eaf4ff;
+        }
+
+        .details-section-title {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .details-section-count {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .details-chevron {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            table-layout: fixed;
+        }
+
+        .details-table th,
+        .details-table td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .details-table th,
+        .details-table td {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .details-table th {
+            color: var(--text);
+            font-weight: 700;
+            font-size: 13px;
+            letter-spacing: 0.2px;
+            background: #eef6ff;
+        }
+
+        .details-table th.sortable {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .details-table th.sortable:hover {
+            background: #e0efff;
+        }
+
+        .sort-header {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .details-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .endpoint-meta {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .endpoint-name {
+            font-weight: 500;
+            color: var(--text);
+        }
+
+        .endpoint-path {
+            font-size: 12px;
+            color: var(--muted);
+            word-break: break-all;
+        }
+
+        .cell-method,
+        .cell-status {
+            white-space: nowrap;
+        }
+
+        .empty-details {
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            color: var(--muted);
+            font-size: 14px;
+            text-align: center;
+            background: #fff;
+        }
+
+        .status {
+            font-weight: 600;
+        }
+
+        .status.covered {
+            color: var(--covered-text);
+        }
+
+        .status.missing {
+            color: var(--missing-text);
+        }
+
+        .status.partial {
+            color: var(--partial-text);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 800px) {
+            .summary {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>API Coverage Analyzer</h1>
+        <p class="subtitle">Upload a Java project ZIP and compare it against Swagger/OpenAPI docs URL or Swagger UI link.</p>
+    </div>
+
+    <div class="card">
+        <div class="form-grid">
+            <div>
+                <label for="zipFile">ZIP File</label>
+                <input id="zipFile" type="file" accept=".zip">
+            </div>
+            <div>
+                <label for="swaggerUrl">Swagger URL</label>
+                <input id="swaggerUrl" type="text" placeholder="Enter Swagger/OpenAPI URL">
+            </div>
+            <div>
+                <button id="analyzeBtn" type="button">Analyze</button>
+            </div>
+            <div id="statusText" class="status-text"></div>
+        </div>
+    </div>
+
+    <div id="resultsCard" class="card hidden">
+        <h2 style="margin-top:0; font-size: 20px;">Summary</h2>
+        <div id="summary" class="summary">
+            <div class="summary-ring-wrap">
+                <div id="summaryRing" class="summary-ring">
+                    <div class="summary-ring-center">
+                        <div id="ringValue" class="ring-value">0</div>
+                        <div id="ringLabel" class="ring-label">Total Endpoints</div>
+                    </div>
+                </div>
+            </div>
+            <div id="summaryLines" class="summary-lines"></div>
+        </div>
+    </div>
+
+    <div id="tableCard" class="card hidden">
+        <h2 style="margin-top:0; font-size: 20px;">Details</h2>
+        <div class="details-controls">
+            <label for="statusFilter">Filter by</label>
+            <select id="statusFilter">
+                <option value="ALL">All</option>
+                <option value="COVERED">Covered</option>
+                <option value="PARTIAL">Partial</option>
+                <option value="MISSING">Missing</option>
+            </select>
+
+            <label for="detailsSearch">Search</label>
+            <input id="detailsSearch" type="text" placeholder="API name, path, or category">
+
+            <div class="section-actions">
+                <button id="toggleAllSections" type="button" class="section-action-btn">Hide all sections</button>
+            </div>
+        </div>
+        <div id="detailsSections"></div>
+    </div>
+</div>
+
+<script>
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const zipFileInput = document.getElementById('zipFile');
+    const swaggerUrlInput = document.getElementById('swaggerUrl');
+    const statusText = document.getElementById('statusText');
+    const resultsCard = document.getElementById('resultsCard');
+    const tableCard = document.getElementById('tableCard');
+    const summaryRing = document.getElementById('summaryRing');
+    const ringValue = document.getElementById('ringValue');
+    const ringLabel = document.getElementById('ringLabel');
+    const summaryLinesContainer = document.getElementById('summaryLines');
+    const detailsSections = document.getElementById('detailsSections');
+    const statusFilter = document.getElementById('statusFilter');
+    const detailsSearchInput = document.getElementById('detailsSearch');
+    const toggleAllSectionsBtn = document.getElementById('toggleAllSections');
+
+    let currentTotalEndpoints = 0;
+    let currentRingValue = '0';
+    let currentRingLabel = 'Total Endpoints';
+    let allDetailsRows = [];
+    let currentSortField = 'name';
+    let currentSortDirection = 'asc';
+    let sectionCollapseState = new Map();
+    let currentSummarySlices = {
+        coveredDeg: 0,
+        partialDeg: 0,
+        missingDeg: 0
+    };
+
+    analyzeBtn.addEventListener('click', async () => {
+        const zipFile = zipFileInput.files[0];
+        const swaggerUrl = swaggerUrlInput.value.trim();
+
+        if (!zipFile) {
+            setStatus('error', 'Please select a valid ZIP file.');
+            return;
+        }
+
+        if (!swaggerUrl) {
+            setStatus('error', 'Please enter a Swagger/OpenAPI URL.');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', zipFile);
+        formData.append('swaggerUrl', swaggerUrl);
+
+        analyzeBtn.disabled = true;
+        setStatus('info', 'Analyzing...');
+        resultsCard.classList.add('hidden');
+        tableCard.classList.add('hidden');
+
+        try {
+            const response = await fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                setStatus('error', buildFriendlyErrorMessage(data?.message || 'Analysis failed.'));
+                return;
+            }
+
+            renderSummary(data.summary);
+            allDetailsRows = Array.isArray(data.details) ? data.details : [];
+            renderDetails(data.details);
+
+            resultsCard.classList.remove('hidden');
+            tableCard.classList.remove('hidden');
+            setStatus('success', 'Analysis complete.');
+        } catch (error) {
+            setStatus('error', 'Request failed. Please verify server availability, ZIP file, and Swagger URL.');
+        } finally {
+            analyzeBtn.disabled = false;
+        }
+    });
+
+    function setStatus(type, message) {
+        statusText.className = `status-text ${type}`;
+        statusText.textContent = message;
+    }
+
+    function buildFriendlyErrorMessage(message) {
+        const raw = (message || '').trim();
+
+        if (raw.includes('HTTP 504')) {
+            return 'Swagger URL returned HTTP 504 (Gateway Timeout). Please verify the service URL or try again later.';
+        }
+
+        if (raw.includes('Unable to read Swagger/OpenAPI URL')) {
+            return 'Could not read Swagger/OpenAPI URL. Please verify the link is reachable and points to valid API docs.';
+        }
+
+        if (raw.toLowerCase().includes('zip')) {
+            return 'ZIP file is invalid or not supported. Please upload a valid Java project .zip file.';
+        }
+
+        return raw;
+    }
+
+    function renderSummary(summary) {
+        const total = Number(summary?.total || 0);
+        currentTotalEndpoints = total;
+        const covered = Number(summary?.covered || 0);
+        const missing = Number(summary?.missing || 0);
+        const partial = Number(summary?.partial || 0);
+        const coveredPercent = total === 0 ? 0 : Math.round((covered / total) * 100);
+        const partialPercent = total === 0 ? 0 : Math.round((partial / total) * 100);
+        const missingPercent = total === 0 ? 0 : Math.round((missing / total) * 100);
+
+        const coveredDeg = total === 0 ? 0 : (covered / total) * 360;
+        const partialDeg = total === 0 ? 0 : (partial / total) * 360;
+        const missingDeg = total === 0 ? 0 : 360 - coveredDeg - partialDeg;
+
+        currentSummarySlices = { coveredDeg, partialDeg, missingDeg };
+        applySummaryRingGradient();
+
+        currentRingValue = String(total);
+        currentRingLabel = 'Total Endpoints';
+        setRingCenter(currentRingValue, currentRingLabel);
+
+        summaryLinesContainer.innerHTML = '';
+        summaryLinesContainer.appendChild(createSummaryLine('Total', total, '100%', null));
+        summaryLinesContainer.appendChild(createSummaryLine('Covered', covered, `${coveredPercent}%`, 'covered'));
+        summaryLinesContainer.appendChild(createSummaryLine('Partial', partial, `${partialPercent}%`, 'partial'));
+        summaryLinesContainer.appendChild(createSummaryLine('Missing', missing, `${missingPercent}%`, 'missing'));
+    }
+
+    function createSummaryLine(label, value, percentText, statusClass) {
+        const line = document.createElement('div');
+        line.className = `summary-line ${statusClass ? 'status-line' : ''}`;
+
+        const left = document.createElement('div');
+        left.className = 'summary-line-left';
+
+        if (statusClass) {
+            const dot = document.createElement('span');
+            dot.className = `summary-dot ${statusClass}`;
+            left.appendChild(dot);
+        }
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = `${label}: ${value}`;
+        left.appendChild(labelSpan);
+
+        const right = document.createElement('div');
+        right.className = 'summary-line-right';
+        right.textContent = percentText;
+
+        line.appendChild(left);
+        line.appendChild(right);
+
+        if (statusClass) {
+            line.addEventListener('mouseenter', () => {
+                setRingCenter(String(value), `${label} (${percentText})`);
+                applySummaryRingGradient(statusClass);
+            });
+            line.addEventListener('mouseleave', () => {
+                setRingCenter(currentRingValue, currentRingLabel);
+                applySummaryRingGradient();
+            });
+        } else {
+            line.addEventListener('mouseenter', () => {
+                setRingCenter(String(value), 'Total Endpoints');
+                applySummaryRingGradient();
+            });
+            line.addEventListener('mouseleave', () => {
+                setRingCenter(currentRingValue, currentRingLabel);
+                applySummaryRingGradient();
+            });
+        }
+
+        return line;
+    }
+
+    function setRingCenter(value, label) {
+        ringValue.textContent = value;
+        ringLabel.textContent = label;
+    }
+
+    function applySummaryRingGradient(highlightStatus = null) {
+        const coveredColor = !highlightStatus || highlightStatus === 'covered' ? 'var(--covered)' : 'var(--ring-muted)';
+        const partialColor = !highlightStatus || highlightStatus === 'partial' ? 'var(--partial)' : 'var(--ring-muted)';
+        const missingColor = !highlightStatus || highlightStatus === 'missing' ? 'var(--missing)' : 'var(--ring-muted)';
+
+        const coveredDeg = currentSummarySlices.coveredDeg || 0;
+        const partialDeg = currentSummarySlices.partialDeg || 0;
+        const missingDeg = currentSummarySlices.missingDeg || 0;
+
+        summaryRing.style.background = `conic-gradient(
+            ${coveredColor} 0deg ${coveredDeg}deg,
+            ${partialColor} ${coveredDeg}deg ${coveredDeg + partialDeg}deg,
+            ${missingColor} ${coveredDeg + partialDeg}deg ${coveredDeg + partialDeg + missingDeg}deg
+        )`;
+    }
+
+    function renderDetails(details) {
+        allDetailsRows = Array.isArray(details) ? details : [];
+        const filterValue = (statusFilter.value || 'ALL').toUpperCase();
+        const searchQuery = String(detailsSearchInput?.value || '').trim().toLowerCase();
+        captureCurrentSectionStates();
+
+        const filteredRows = allDetailsRows.filter((row) => {
+            if (filterValue === 'ALL') {
+                return true;
+            }
+            return normalizeStatus(row.status) === filterValue;
+        });
+
+        const grouped = groupByController(filteredRows);
+        const searchedGrouped = applySearchToGroupedRows(grouped, searchQuery);
+
+        detailsSections.innerHTML = '';
+
+        if (searchedGrouped.size === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-details';
+            empty.textContent = searchQuery
+                ? 'No endpoints match the selected filter and search text.'
+                : 'No endpoints match the selected filter.';
+            detailsSections.appendChild(empty);
+            return;
+        }
+
+        for (const [controllerName, rows] of searchedGrouped) {
+            const sectionRows = [...rows].sort((a, b) => compareRows(a, b, currentSortField, currentSortDirection));
+            const collapsed = sectionCollapseState.get(controllerName) === true;
+            detailsSections.appendChild(createControllerSection(controllerName, sectionRows, collapsed, searchQuery));
+        }
+
+        updateToggleButtonLabel();
+    }
+
+    function normalizeStatus(status) {
+        return String(status || '').toUpperCase();
+    }
+
+    function compareRows(a, b, sortField, sortDirection) {
+        const statusOrder = {
+            COVERED: 1,
+            PARTIAL: 2,
+            MISSING: 3
+        };
+
+        const aStatus = normalizeStatus(a.status);
+        const bStatus = normalizeStatus(b.status);
+        const aName = getEndpointDisplayName(a);
+        const bName = getEndpointDisplayName(b);
+        const aMethod = String(a.method || '');
+        const bMethod = String(b.method || '');
+        const sortMultiplier = sortDirection === 'desc' ? -1 : 1;
+
+        if (sortField === 'name') {
+            const byName = aName.localeCompare(bName);
+            if (byName !== 0) {
+                return byName * sortMultiplier;
+            }
+            const byMethod = aMethod.localeCompare(bMethod);
+            if (byMethod !== 0) {
+                return byMethod;
+            }
+        }
+
+        if (sortField === 'method') {
+            const byMethod = aMethod.localeCompare(bMethod);
+            if (byMethod !== 0) {
+                return byMethod * sortMultiplier;
+            }
+            const byName = aName.localeCompare(bName);
+            if (byName !== 0) {
+                return byName;
+            }
+        }
+
+        if (sortField === 'status') {
+            const byStatus = (statusOrder[aStatus] || 99) - (statusOrder[bStatus] || 99);
+            if (byStatus !== 0) {
+                return byStatus * sortMultiplier;
+            }
+            const byName = aName.localeCompare(bName);
+            if (byName !== 0) {
+                return byName;
+            }
+        }
+
+        return String(a.path || '').localeCompare(String(b.path || ''));
+    }
+
+    function getControllerName(path) {
+        const cleanPath = String(path || '').trim();
+        if (!cleanPath) {
+            return 'Uncategorized';
+        }
+
+        const noQuery = cleanPath.split('?')[0];
+        const segments = noQuery.replace(/^\/+/, '').split('/').filter(Boolean);
+        if (segments.length === 0) {
+            return 'Root';
+        }
+
+        return segments[0];
+    }
+
+    function groupByController(rows) {
+        const map = new Map();
+
+        for (const row of rows) {
+            const controller = getControllerName(row.path);
+            if (!map.has(controller)) {
+                map.set(controller, []);
+            }
+            map.get(controller).push(row);
+        }
+
+        return map;
+    }
+
+    function createControllerSection(controllerName, rows, collapsed, searchQuery) {
+        const section = document.createElement('div');
+        section.className = 'details-section';
+        section.dataset.controller = controllerName;
+
+        const header = document.createElement('button');
+        header.type = 'button';
+        header.className = 'details-section-header';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'details-section-title';
+
+        const title = document.createElement('span');
+        title.textContent = controllerName;
+
+        const count = document.createElement('span');
+        count.className = 'details-section-count';
+        count.textContent = `${rows.length} endpoint${rows.length === 1 ? '' : 's'}`;
+
+        titleWrap.appendChild(title);
+        titleWrap.appendChild(count);
+
+        const chevron = document.createElement('span');
+        chevron.className = 'details-chevron';
+        chevron.textContent = '▼';
+
+        header.appendChild(titleWrap);
+        header.appendChild(chevron);
+
+        const body = document.createElement('div');
+        body.className = 'details-section-body';
+        if (collapsed) {
+            body.classList.add('hidden');
+            chevron.textContent = '▶';
+        }
+
+        const table = document.createElement('table');
+        table.className = 'details-table';
+
+        const colgroup = document.createElement('colgroup');
+        colgroup.innerHTML = `
+            <col style="width: 46%">
+            <col style="width: 12%">
+            <col style="width: 28%">
+            <col style="width: 14%">
+        `;
+        table.appendChild(colgroup);
+
+        const thead = document.createElement('thead');
+        thead.innerHTML = `
+            <tr>
+                <th class="sortable" data-sort="name"><span class="sort-header">Endpoint Name + Path <span class="details-chevron">${getSortChevron('name')}</span></span></th>
+                <th class="sortable" data-sort="method"><span class="sort-header">Method <span class="details-chevron">${getSortChevron('method')}</span></span></th>
+                <th>Reason</th>
+                <th class="sortable" data-sort="status"><span class="sort-header">Status <span class="details-chevron">${getSortChevron('status')}</span></span></th>
+            </tr>
+        `;
+        table.appendChild(thead);
+
+        for (const headerCell of thead.querySelectorAll('th.sortable')) {
+            headerCell.addEventListener('click', () => {
+                const sortField = headerCell.getAttribute('data-sort');
+                handleSortChange(sortField);
+            });
+        }
+
+        const tbody = document.createElement('tbody');
+        for (const row of rows) {
+            const tr = document.createElement('tr');
+
+            const endpointTd = document.createElement('td');
+            const endpointMeta = document.createElement('div');
+            endpointMeta.className = 'endpoint-meta';
+
+            const endpointName = document.createElement('div');
+            endpointName.className = 'endpoint-name';
+            setHighlightedText(endpointName, getEndpointDisplayName(row), searchQuery);
+
+            const endpointPath = document.createElement('div');
+            endpointPath.className = 'endpoint-path';
+            setHighlightedText(endpointPath, row.path || '', searchQuery);
+
+            endpointMeta.appendChild(endpointName);
+            endpointMeta.appendChild(endpointPath);
+            endpointTd.appendChild(endpointMeta);
+
+            const methodTd = document.createElement('td');
+            methodTd.className = 'cell-method';
+            methodTd.textContent = row.method || '-';
+
+            const reasonTd = document.createElement('td');
+            reasonTd.textContent = deriveStatusReason(row);
+
+            const statusTd = document.createElement('td');
+            statusTd.className = 'cell-status';
+            const statusSpan = document.createElement('span');
+            const statusValue = normalizeStatus(row.status);
+            statusSpan.textContent = statusValue;
+            statusSpan.className = `status ${statusValue.toLowerCase()}`;
+            statusTd.appendChild(statusSpan);
+
+            tr.appendChild(endpointTd);
+            tr.appendChild(methodTd);
+            tr.appendChild(reasonTd);
+            tr.appendChild(statusTd);
+
+            tbody.appendChild(tr);
+        }
+
+        table.appendChild(tbody);
+        body.appendChild(table);
+
+        header.addEventListener('click', () => {
+            const isHidden = body.classList.toggle('hidden');
+            chevron.textContent = isHidden ? '▶' : '▼';
+            sectionCollapseState.set(controllerName, isHidden);
+            updateToggleButtonLabel();
+        });
+
+        section.appendChild(header);
+        section.appendChild(body);
+        return section;
+    }
+
+    statusFilter.addEventListener('change', () => renderDetails(allDetailsRows));
+    detailsSearchInput.addEventListener('input', () => renderDetails(allDetailsRows));
+
+    toggleAllSectionsBtn.addEventListener('click', () => {
+        const allBodies = Array.from(detailsSections.querySelectorAll('.details-section-body'));
+        const allCollapsed = allBodies.length > 0 && allBodies.every((body) => body.classList.contains('hidden'));
+
+        if (allCollapsed) {
+            setAllSectionsCollapsed(false);
+            return;
+        }
+
+        setAllSectionsCollapsed(true);
+    });
+
+    function setAllSectionsCollapsed(collapsed) {
+        const sectionNodes = detailsSections.querySelectorAll('.details-section');
+        for (const sectionNode of sectionNodes) {
+            const controller = sectionNode.dataset.controller;
+            if (controller) {
+                sectionCollapseState.set(controller, collapsed);
+            }
+        }
+
+        for (const body of detailsSections.querySelectorAll('.details-section-body')) {
+            body.classList.toggle('hidden', collapsed);
+        }
+        for (const chevron of detailsSections.querySelectorAll('.details-chevron')) {
+            chevron.textContent = collapsed ? '▶' : '▼';
+        }
+
+        updateToggleButtonLabel();
+    }
+
+    function updateToggleButtonLabel() {
+        const allBodies = Array.from(detailsSections.querySelectorAll('.details-section-body'));
+
+        if (allBodies.length === 0) {
+            toggleAllSectionsBtn.textContent = 'Hide all sections';
+            return;
+        }
+
+        const allCollapsed = allBodies.every((body) => body.classList.contains('hidden'));
+        toggleAllSectionsBtn.textContent = allCollapsed ? 'Show all sections' : 'Hide all sections';
+    }
+
+    function captureCurrentSectionStates() {
+        const sectionNodes = detailsSections.querySelectorAll('.details-section');
+        for (const sectionNode of sectionNodes) {
+            const controller = sectionNode.dataset.controller;
+            const body = sectionNode.querySelector('.details-section-body');
+            if (!controller || !body) {
+                continue;
+            }
+
+            sectionCollapseState.set(controller, body.classList.contains('hidden'));
+        }
+    }
+
+    function handleSortChange(sortField) {
+        if (!sortField) {
+            return;
+        }
+
+        if (currentSortField === sortField) {
+            currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            currentSortField = sortField;
+            currentSortDirection = 'asc';
+        }
+
+        renderDetails(allDetailsRows);
+    }
+
+    function getSortChevron(sortField) {
+        if (currentSortField !== sortField) {
+            return '↕';
+        }
+
+        return currentSortDirection === 'asc' ? '▲' : '▼';
+    }
+
+    function deriveEndpointName(path) {
+        const cleanPath = String(path || '').split('?')[0].trim();
+        if (!cleanPath || cleanPath === '/') {
+            return 'Root Endpoint';
+        }
+
+        const segments = cleanPath.replace(/^\/+/, '').split('/').filter(Boolean);
+        const staticSegments = segments.filter((segment) => !(segment.startsWith('{') && segment.endsWith('}')));
+        const variableSegments = segments.filter((segment) => segment.startsWith('{') && segment.endsWith('}'));
+
+        const sourceSegment = staticSegments[staticSegments.length - 1] || 'endpoint';
+
+        const baseName = sourceSegment
+            .replace(/[-_]+/g, ' ')
+            .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+        if (variableSegments.length === 0) {
+            return baseName;
+        }
+
+        const readableVariables = variableSegments.map((segment) =>
+            segment
+                .replace(/[{}]/g, '')
+                .replace(/[-_]+/g, ' ')
+                .replace(/\b\w/g, (ch) => ch.toUpperCase())
+        );
+
+        const joinedVariables = readableVariables.length === 1
+            ? readableVariables[0]
+            : `${readableVariables.slice(0, -1).join(' And ')} And ${readableVariables[readableVariables.length - 1]}`;
+
+        return `${baseName} By ${joinedVariables}`;
+    }
+
+    function getEndpointDisplayName(row) {
+        const operationId = String(row?.operationId || '').trim();
+        if (operationId) {
+            return toReadableEndpointName(operationId);
+        }
+
+        return deriveEndpointName(row?.path);
+    }
+
+    function deriveStatusReason(row) {
+        const status = normalizeStatus(row?.status);
+        if (status === 'COVERED') {
+            return '-';
+        }
+        if (status === 'PARTIAL') {
+            return 'Path exists, but HTTP method does not match.';
+        }
+        if (status === 'MISSING') {
+            return 'Path and method are not found in scanned project endpoints.';
+        }
+
+        return '-';
+    }
+
+    function toReadableEndpointName(value) {
+        const normalized = String(value || '')
+            .replace(/[_-]+/g, ' ')
+            .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        if (!normalized) {
+            return 'Endpoint';
+        }
+
+        return normalized
+            .split(' ')
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+            .join(' ');
+    }
+
+    function applySearchToGroupedRows(groupedRows, query) {
+        if (!query) {
+            return groupedRows;
+        }
+
+        const result = new Map();
+        for (const [controllerName, rows] of groupedRows) {
+            const controllerMatch = controllerName.toLowerCase().includes(query);
+            if (controllerMatch) {
+                result.set(controllerName, rows);
+                continue;
+            }
+
+            const matchedRows = rows.filter((row) => {
+                const name = getEndpointDisplayName(row).toLowerCase();
+                const path = String(row.path || '').toLowerCase();
+                return name.includes(query) || path.includes(query);
+            });
+
+            if (matchedRows.length > 0) {
+                result.set(controllerName, matchedRows);
+            }
+        }
+
+        return result;
+    }
+
+    function setHighlightedText(targetElement, text, query) {
+        targetElement.textContent = '';
+        const sourceText = String(text || '');
+        const normalizedQuery = String(query || '').trim();
+
+        if (!normalizedQuery) {
+            targetElement.textContent = sourceText;
+            return;
+        }
+
+        const sourceLower = sourceText.toLowerCase();
+        const queryLower = normalizedQuery.toLowerCase();
+        let currentIndex = 0;
+
+        while (currentIndex < sourceText.length) {
+            const matchIndex = sourceLower.indexOf(queryLower, currentIndex);
+            if (matchIndex < 0) {
+                targetElement.appendChild(document.createTextNode(sourceText.slice(currentIndex)));
+                break;
+            }
+
+            if (matchIndex > currentIndex) {
+                targetElement.appendChild(document.createTextNode(sourceText.slice(currentIndex, matchIndex)));
+            }
+
+            const highlight = document.createElement('mark');
+            highlight.className = 'search-highlight';
+            highlight.textContent = sourceText.slice(matchIndex, matchIndex + queryLower.length);
+            targetElement.appendChild(highlight);
+            currentIndex = matchIndex + queryLower.length;
+        }
+    }
+</script>
+</body>
+</html>
